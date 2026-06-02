@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIMS 派工报工原型</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --line: #d9e2ef;
+      --text: #172033;
+      --muted: #667085;
+      --primary: #1769e0;
+      --primary-weak: #eaf2ff;
+      --danger: #d92d20;
+      --success: #11845b;
+      --warning: #b54708;
+      --purple: #6941c6;
+      --radius: 6px;
+      --shadow: 0 12px 32px rgba(15, 23, 42, .14);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+    .sidebar {
+      background: #101828;
+      color: #d0d5dd;
+      padding: 18px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      color: #fff;
+      font-weight: 700;
+      font-size: 17px;
+      padding: 8px 10px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      margin-bottom: 12px;
+    }
+    .nav button {
+      width: 100%;
+      border: 0;
+      color: inherit;
+      background: transparent;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      margin: 2px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav button.active { background: #1d2939; color: #fff; }
+    .nav small { color: #98a2b3; }
+    .main { min-width: 0; }
+    .topbar {
+      height: 58px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .user { color: var(--muted); display: flex; gap: 14px; align-items: center; }
+    .content { padding: 18px 22px 28px; }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .flow-step {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      min-height: 58px;
+    }
+    .flow-step strong { display: block; font-size: 13px; }
+    .flow-step span { color: var(--muted); font-size: 12px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+    }
+    .panel-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .filters {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(130px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid #cfd8e6;
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 9px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(23,105,224,.1); }
+    textarea { min-height: 76px; resize: vertical; }
+    .actions {
+      padding: 0 14px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      border: 1px solid #cfd8e6;
+      background: #fff;
+      color: #344054;
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      min-height: 34px;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.danger { background: #fff; color: var(--danger); border-color: #f2b8b5; }
+    .btn.text { border: 0; background: transparent; color: var(--primary); padding: 5px 6px; }
+    .btn.text.danger { color: var(--danger); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1120px; }
+    th, td {
+      border-top: 1px solid var(--line);
+      padding: 10px 10px;
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      color: #475467;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    td.desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+    .pager {
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      background: #eef2f6;
+      color: #475467;
+      border: 1px solid transparent;
+    }
+    .tag.blue { background: var(--primary-weak); color: #175cd3; }
+    .tag.green { background: #ecfdf3; color: var(--success); }
+    .tag.orange { background: #fff7ed; color: var(--warning); }
+    .tag.red { background: #fef3f2; color: var(--danger); }
+    .tag.purple { background: #f4f3ff; color: var(--purple); }
+    .hint { color: var(--muted); font-size: 12px; }
+    .empty { padding: 42px; text-align: center; color: var(--muted); }
+    .drawer-mask, .modal-mask {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 40, .38);
+      z-index: 20;
+    }
+    .drawer-mask.open, .modal-mask.open { display: block; }
+    .drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: min(720px, 94vw);
+      height: 100%;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer-head, .modal-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-head h3, .modal-head h3 { margin: 0; font-size: 16px; }
+    .drawer-body { overflow: auto; padding: 16px 18px; }
+    .drawer-foot, .modal-foot {
+      margin-top: auto;
+      padding: 13px 18px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .section-title {
+      margin: 16px 0 10px;
+      padding-left: 8px;
+      border-left: 3px solid var(--primary);
+      font-weight: 700;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+    .kv div { color: var(--muted); }
+    .kv strong { color: var(--text); font-weight: 600; }
+    .modal {
+      background: var(--panel);
+      width: min(620px, 94vw);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      margin: 8vh auto;
+      overflow: hidden;
+    }
+    .modal-body { padding: 16px 18px; }
+    .toast {
+      position: fixed;
+      top: 72px;
+      right: 22px;
+      background: #101828;
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      z-index: 40;
+      transform: translateY(-12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: .2s ease;
+      max-width: 360px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .tab {
+      border: 0;
+      background: transparent;
+      padding: 9px 10px;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--primary); border-color: var(--primary); }
+    .related {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .related div {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px;
+      background: #f8fafc;
+    }
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">CIMS 派工报工</div>
+      <nav class="nav" id="nav"></nav>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <h1 id="pageTitle">源数据管理</h1>
+        <div class="user"><span>生产部门 / 当前用户：陈哲</span><span class="tag blue">原型演示</span></div>
+      </header>
+      <section class="content">
+        <div id="module"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-mask" id="drawerMask">
+    <aside class="drawer">
+      <div class="drawer-head">
+        <h3 id="drawerTitle">详情</h3>
+        <button class="btn" onclick="closeDrawer()">关闭</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+      <div class="drawer-foot" id="drawerFoot"></div>
+    </aside>
+  </div>
+
+  <div class="modal-mask" id="modalMask">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">操作</h3>
+        <button class="btn" onclick="closeModal()">关闭</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const modules = [
+      { id: "source", name: "源数据管理", badge: "配置" },
+      { id: "dispatch", name: "派工", badge: "下发" },
+      { id: "dispatchAudit", name: "派工审核", badge: "审批" },
+      { id: "report", name: "报工", badge: "完工" },
+      { id: "reportAudit", name: "报工审批", badge: "审批" },
+      { id: "roles", name: "角色管理", badge: "权限" },
+      { id: "vendors", name: "外协公司管理", badge: "基础" }
+    ];
+
+    const sourceRows = [
+      { project: "H2601", dept: "结构一车间", type: "标准任务", object: "分段", process: "HJ-焊接", startRule: "加工计划", endRule: "小组计划", bom: "BOM-2601-01", drawing: "DWG-2601-A12", quality: "QMS-焊缝检验" },
+      { project: "H2602", dept: "管加工车间", type: "管子 MES", object: "子分段", process: "PG-管装", startRule: "小组计划", endRule: "完工计划", bom: "BOM-2602-03", drawing: "DWG-2602-P06", quality: "QMS-压力测试" },
+      { project: "H2603", dept: "切割中心", type: "切割 MES", object: "总段", process: "QG-切割", startRule: "加工计划", endRule: "加工计划", bom: "BOM-2603-02", drawing: "DWG-2603-C01", quality: "QMS-尺寸复核" }
+    ];
+
+    let tasks = [
+      { id: 1, project: "H2601", costDept: "制造成本部", productType: "分段", product: "A12 分段", process: "HJ-焊接", content: "纵骨焊接与打磨", qty: 42, unit: "米", orderNo: "PG20260602001", source: "标准任务", method: "正常", status: "待派工", prodDept: "结构一车间", vendor: "", qc: "", planStart: "2026-06-06", planEnd: "", note: "注意焊缝清根", actualStart: "", actualEnd: "", workers: "", onTime: "", insurance: "", delayReason: "" },
+      { id: 2, project: "H2601", costDept: "制造成本部", productType: "分段", product: "B04 分段", process: "QG-切割", content: "板材数控切割", qty: 18, unit: "吨", orderNo: "PG20260602002", source: "标准任务", method: "正常", status: "派工审核中", prodDept: "切割中心", vendor: "海鑫劳务", qc: "王 QC", planStart: "2026-06-05", planEnd: "2026-06-09", note: "按最新图纸施工", actualStart: "", actualEnd: "", workers: "", onTime: "", insurance: "", delayReason: "" },
+      { id: 3, project: "H2602", costDept: "制造成本部", productType: "子分段", product: "P06 管系", process: "PG-管装", content: "管路预制安装", qty: 120, unit: "件", orderNo: "PG20260602003", source: "标准任务", method: "拆分", status: "派工审核通过", prodDept: "管加工车间", vendor: "江海外协", qc: "赵 QC", planStart: "2026-06-07", planEnd: "2026-06-12", note: "重点复核法兰方向", actualStart: "", actualEnd: "", workers: "", onTime: "", insurance: "", delayReason: "" },
+      { id: 4, project: "H2603", costDept: "制造成本部", productType: "总段", product: "C01 总段", process: "TZ-涂装", content: "区域底漆施工", qty: 960, unit: "平方米", orderNo: "PG20260602004", source: "标准任务", method: "转序", status: "完工审核中", prodDept: "涂装车间", vendor: "远航施工队", qc: "刘 QC", planStart: "2026-06-03", planEnd: "2026-06-08", note: "湿度达标后施工", actualStart: "2026-06-03", actualEnd: "2026-06-08", workers: 16, onTime: "是", insurance: "否", delayReason: "" },
+      { id: 5, project: "H2602", costDept: "制造成本部", productType: "分段", product: "D08 分段", process: "ZP-装配", content: "加强筋装配", qty: 68, unit: "件", orderNo: "PG20260602005", source: "标准任务", method: "正常", status: "完工审核通过", prodDept: "结构二车间", vendor: "海鑫劳务", qc: "王 QC", planStart: "2026-05-28", planEnd: "2026-06-01", note: "复查定位线", actualStart: "2026-05-28", actualEnd: "2026-06-01", workers: 10, onTime: "是", insurance: "否", delayReason: "" }
+    ];
+
+    let roles = [
+      { name: "车间主管", auth: "查看、派工、报工", created: "2026-06-02", status: "启用" },
+      { name: "车间主任", auth: "派工审核、报工审批", created: "2026-06-02", status: "启用" },
+      { name: "项目经理", auth: "查看、派工审核、报工审批", created: "2026-06-02", status: "启用" },
+      { name: "外协单位", auth: "报工导入、保存、提交审批", created: "2026-06-02", status: "启用" }
+    ];
+
+    let vendors = [
+      { company: "海鑫劳务", contact: "李明", phone: "13800010001", status: "启用" },
+      { company: "江海外协", contact: "周青", phone: "13800010002", status: "启用" },
+      { company: "远航施工队", contact: "赵强", phone: "13800010003", status: "禁用" }
+    ];
+
+    let current = "source";
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+    }
+
+    function toast(message) {
+      const node = document.getElementById("toast");
+      node.textContent = message;
+      node.classList.add("show");
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => node.classList.remove("show"), 2200);
+    }
+
+    function statusTag(status) {
+      const cls = status.includes("通过") ? "green" : status.includes("驳回") ? "red" : status.includes("审核中") ? "orange" : status.includes("待") ? "blue" : "purple";
+      return `<span class="tag ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function navRender() {
+      document.getElementById("nav").innerHTML = modules.map(m => `
+        <button class="${m.id === current ? "active" : ""}" onclick="switchModule('${m.id}')">
+          <span>${m.name}</span><small>${m.badge}</small>
+        </button>
+      `).join("");
+    }
+
+    function switchModule(id) {
+      current = id;
+      document.getElementById("pageTitle").textContent = modules.find(m => m.id === id).name;
+      navRender();
+      render();
+    }
+
+    function filterPanel(fields) {
+      return `<div class="panel">
+        <div class="panel-head"><h2>筛选条件</h2><span class="hint">默认每页 40 条</span></div>
+        <div class="filters">${fields.map(f => `<div class="field"><label>${f}</label><input placeholder="请输入${f}"></div>`).join("")}</div>
+        <div class="actions"><button class="btn primary" onclick="toast('已按当前条件查询')">查询</button><button class="btn" onclick="toast('筛选条件已重置')">重置</button></div>
+      </div>`;
+    }
+
+    function actionBar(buttons) {
+      return `<div class="actions">${buttons.map(b => `<button class="btn ${b.cls || ""}" onclick="${b.on}">${b.text}</button>`).join("")}</div>`;
+    }
+
+    function table(headers, rows) {
+      return `<div class="panel">
+        <div class="table-wrap"><table>
+          <thead><tr><th><input type="checkbox" aria-label="全选"></th>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+          <tbody>${rows.length ? rows.join("") : `<tr><td colspan="${headers.length + 1}" class="empty">暂无数据</td></tr>`}</tbody>
+        </table></div>
+        <div class="pager"><span>共 ${rows.length} 条，40 条 / 页</span><span>第 1 / 1 页</span></div>
+      </div>`;
+    }
+
+    function sourceModule() {
+      const rows = sourceRows.map((r, i) => `<tr>
+        <td><input type="checkbox"></td><td>${r.project}</td><td>${r.dept}</td><td>${r.type}</td><td>${r.object}</td><td>${r.process}</td>
+        <td>${r.startRule}</td><td>${r.endRule}</td><td>${r.bom}</td><td>${r.drawing}</td><td>${r.quality}</td>
+        <td><button class="btn text" onclick="openSource(${i})">查看</button></td>
+      </tr>`);
+      return filterPanel(["项目号", "部门", "标准工序"]) +
+        actionBar([
+          { text: "添加", cls: "primary", on: "openSource()" },
+          { text: "导入", on: "toast('模拟导入标准任务配置数据')" },
+          { text: "导出", on: "toast('已生成源数据管理导出文件')" },
+          { text: "批量删除", cls: "danger", on: "toast('请先选择要删除的数据')" }
+        ]) +
+        table(["项目号", "部门", "任务包类型", "任务包对象", "标准工序", "获取计划开始日期", "获取计划结束日期", "关联 BOM", "关联图纸", "关联质量", "操作"], rows);
+    }
+
+    function dispatchRows(source) {
+      return source.map(t => `<tr>
+        <td><input type="checkbox"></td><td>${t.project}</td><td>${t.costDept}</td><td>${t.productType}</td><td>${t.product}</td><td>${t.process}</td>
+        <td class="desc" title="${escapeHtml(t.content)}">${t.content}</td><td>${t.qty}</td><td>${t.unit}</td><td>${t.orderNo}</td>
+        <td>${t.source}</td><td>${t.method}</td><td>${statusTag(t.status)}</td><td>${t.prodDept}</td><td>${t.vendor || "-"}</td>
+        <td>${rowActions(t)}</td>
+      </tr>`);
+    }
+
+    function rowActions(t) {
+      if (current === "dispatch") {
+        return `<button class="btn text" onclick="openDispatch(${t.id})">派工</button>
+          <button class="btn text" onclick="openTask(${t.id}, true)">查看</button>
+          <button class="btn text" onclick="adjustTask(${t.id})">调整</button>
+          <button class="btn text" onclick="resetTask(${t.id})">重置</button>
+          <button class="btn text" onclick="openSplit(${t.id})">拆分</button>
+          <button class="btn text" onclick="openTransfer(${t.id})">转序</button>
+          <button class="btn text danger" onclick="deleteSplitTransfer(${t.id})">删除</button>`;
+      }
+      if (current === "dispatchAudit") {
+        return `<button class="btn text" onclick="openTask(${t.id})">查看</button>
+          <button class="btn text" onclick="approveDispatch(${t.id})">通过</button>
+          <button class="btn text danger" onclick="rejectDispatch(${t.id})">驳回</button>`;
+      }
+      if (current === "report") {
+        return `<button class="btn text" onclick="openReport(${t.id})">提交完工</button>
+          <button class="btn text" onclick="openTask(${t.id}, true)">查看</button>`;
+      }
+      return `<button class="btn text" onclick="openTask(${t.id})">查看</button>
+        <button class="btn text" onclick="approveReport(${t.id})">通过</button>
+        <button class="btn text danger" onclick="rejectReport(${t.id})">驳回</button>`;
+    }
+
+    function taskTable(rows) {
+      return table(["项目号", "成本部门", "中间产品类型", "中间产品名称", "作业工序", "作业内容", "物量数量", "物量单位", "派工单号", "派工来源", "派工方式", "审核状态", "生产部门", "外协单位", "操作"], rows);
+    }
+
+    function taskFilters() {
+      return filterPanel(["项目号", "作业工序", "派工方式", "派工来源", "审核状态", "中间产品名称", "派工单号", "外协单位"]);
+    }
+
+    function dispatchModule() {
+      return taskFilters() + actionBar([
+        { text: "获取计划", cls: "primary", on: "toast('已从项目价格库获取最新计划日期')" },
+        { text: "导入", on: "toast('导入校验：生产部门、外协单位、计划日期均通过')" },
+        { text: "导出", on: "toast('已生成文件：派工数据')" },
+        { text: "保存", on: "toast('当前页面维护信息已保存')" },
+        { text: "批量派工", cls: "primary", on: "batchDispatch()" }
+      ]) + taskTable(dispatchRows(tasks));
+    }
+
+    function dispatchAuditModule() {
+      const rows = tasks.filter(t => ["派工审核中", "派工审核驳回", "派工审核通过"].includes(t.status));
+      return taskFilters() + actionBar([{ text: "批量通过", cls: "primary", on: "batchDispatchApprove()" }]) + taskTable(dispatchRows(rows));
+    }
+
+    function reportModule() {
+      const rows = tasks.filter(t => ["派工审核通过", "完工审核中", "完工审核驳回", "完工审核通过"].includes(t.status));
+      return taskFilters() + actionBar([
+        { text: "导入", on: "toast('报工数据导入完成')" },
+        { text: "导出", on: "toast('已导出报工任务列表')" },
+        { text: "保存", on: "toast('报工草稿已保存')" },
+        { text: "提交完工", cls: "primary", on: "toast('请在列表中选择或点击单行提交完工')" }
+      ]) + taskTable(dispatchRows(rows)) + relatedFiles();
+    }
+
+    function reportAuditModule() {
+      const rows = tasks.filter(t => ["完工审核中", "完工审核驳回", "完工审核通过"].includes(t.status));
+      return taskFilters() + actionBar([{ text: "批量通过", cls: "primary", on: "batchReportApprove()" }]) + taskTable(dispatchRows(rows));
+    }
+
+    function relatedFiles() {
+      return `<div class="panel"><div class="panel-head"><h2>关联资料</h2><span class="hint">执行环节可直接查看关联数据</span></div>
+        <div class="related">
+          <div><strong>BOM</strong><br><span class="hint">BOM-2602-03 管系材料清单</span></div>
+          <div><strong>图纸</strong><br><span class="hint">DWG-2602-P06 管路预制图</span></div>
+          <div><strong>质量</strong><br><span class="hint">QMS-压力测试与焊缝复核</span></div>
+        </div>
+      </div>`;
+    }
+
+    function managementModule(type) {
+      const isRole = type === "roles";
+      const rows = (isRole ? roles : vendors).map((r, i) => `<tr>
+        <td><input type="checkbox"></td>
+        ${isRole ? `<td>${r.name}</td><td>${r.auth}</td><td>${r.created}</td>` : `<td>${r.company}</td><td>${r.contact}</td><td>${r.phone}</td>`}
+        <td>${statusTag(r.status)}</td>
+        <td><button class="btn text" onclick="toggleManage('${type}', ${i})">${r.status === "启用" ? "禁用" : "启用"}</button><button class="btn text danger" onclick="deleteManage('${type}', ${i})">删除</button></td>
+      </tr>`);
+      const headers = isRole ? ["角色名称", "权限描述", "创建时间", "状态", "操作"] : ["公司名称", "联系人", "联系电话", "状态", "操作"];
+      return filterPanel(isRole ? ["角色名称", "状态"] : ["公司名称", "联系人", "状态"]) +
+        actionBar([{ text: isRole ? "添加角色" : "添加外协公司", cls: "primary", on: `openManage('${type}')` }]) +
+        table(headers, rows);
+    }
+
+    function render() {
+      const map = {
+        source: sourceModule,
+        dispatch: dispatchModule,
+        dispatchAudit: dispatchAuditModule,
+        report: reportModule,
+        reportAudit: reportAuditModule,
+        roles: () => managementModule("roles"),
+        vendors: () => managementModule("vendors")
+      };
+      document.getElementById("module").innerHTML = map[current]();
+    }
+
+    function openDrawer(title, body, foot) {
+      document.getElementById("drawerTitle").textContent = title;
+      document.getElementById("drawerBody").innerHTML = body;
+      document.getElementById("drawerFoot").innerHTML = foot || `<button class="btn primary" onclick="closeDrawer()">确定</button><button class="btn" onclick="closeDrawer()">取消</button>`;
+      document.getElementById("drawerMask").classList.add("open");
+    }
+
+    function closeDrawer() { document.getElementById("drawerMask").classList.remove("open"); }
+    function openModal(title, body, foot) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = body;
+      document.getElementById("modalFoot").innerHTML = foot;
+      document.getElementById("modalMask").classList.add("open");
+    }
+    function closeModal() { document.getElementById("modalMask").classList.remove("open"); }
+
+    function openSource(index) {
+      const r = index === undefined ? {} : sourceRows[index];
+      openDrawer(index === undefined ? "添加源数据" : "源数据查看详情与编辑", `<div class="form-grid">
+        ${input("项目号", r.project, "text", true)}${input("部门", r.dept, "text", true)}${input("标准工序", r.process, "text", true)}
+        ${select("任务包类型", ["标准任务", "切割 MES", "管子 MES"], r.type)}${input("任务包对象", r.object, "text", true)}
+        ${select("获取计划开始", ["加工计划", "小组计划", "完工计划"], r.startRule)}${input("间隔期（开始）", "0", "number")}
+        ${select("获取计划结束", ["加工计划", "小组计划", "完工计划"], r.endRule)}${input("间隔期（结束）", "0", "number")}
+        ${select("关联 BOM", ["BOM-2601-01", "BOM-2602-03", "BOM-2603-02"], r.bom)}
+        ${select("关联图纸", ["DWG-2601-A12", "DWG-2602-P06", "DWG-2603-C01"], r.drawing)}
+        ${select("关联质量", ["QMS-焊缝检验", "QMS-压力测试", "QMS-尺寸复核"], r.quality)}
+      </div>`, `<button class="btn primary" onclick="toast('源数据配置已保存');closeDrawer()">保存</button><button class="btn" onclick="closeDrawer()">取消</button>`);
+    }
+
+    function input(label, value = "", type = "text", required = false, extra = "") {
+      return `<div class="field ${extra}"><label>${label}${required ? " *" : ""}</label><input type="${type}" value="${escapeHtml(value)}" data-label="${label}" ${required ? "required" : ""}></div>`;
+    }
+    function select(label, options, value = "", required = false) {
+      return `<div class="field"><label>${label}${required ? " *" : ""}</label><select data-label="${label}" ${required ? "required" : ""}>${options.map(o => `<option ${o === value ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+    }
+
+    function getTask(id) { return tasks.find(t => t.id === id); }
+
+    function detailBlock(t, includeReport) {
+      return `<div class="tabs"><button class="tab active">派工内容</button><button class="tab">派发</button>${includeReport ? `<button class="tab">完工确认</button>` : ""}</div>
+        <div class="section-title">派工内容</div><div class="kv">
+          <div>船号：<strong>${t.project}</strong></div><div>车间：<strong>${t.prodDept}</strong></div>
+          <div>施工内容：<strong>${t.content}</strong></div><div>安全要求：<strong>按班组安全交底执行</strong></div>
+        </div>
+        <div class="section-title">派发</div><div class="kv">
+          <div>计划开工时间：<strong>${t.planStart || "-"}</strong></div><div>计划完工时间：<strong>${t.planEnd || "-"}</strong></div>
+          <div>施工单位/班组：<strong>${t.vendor || "-"}</strong></div><div>质检员：<strong>${t.qc || "-"}</strong></div>
+        </div>
+        ${includeReport ? `<div class="section-title">完工确认</div><div class="kv">
+          <div>实际开工时间：<strong>${t.actualStart || "-"}</strong></div><div>实际完工时间：<strong>${t.actualEnd || "-"}</strong></div>
+          <div>实际用工总人数：<strong>${t.workers || "-"}</strong></div><div>是否按期完工：<strong>${t.onTime || "-"}</strong></div>
+          <div>是否需要报险：<strong>${t.insurance || "-"}</strong></div><div>未按期原因：<strong>${t.delayReason || "-"}</strong></div>
+        </div>` : ""}`;
+    }
+
+    function openTask(id, includeReport = false) {
+      const t = getTask(id);
+      openDrawer(`查看 ${t.orderNo}`, detailBlock(t, includeReport), `<button class="btn primary" onclick="closeDrawer()">确定</button><button class="btn" onclick="closeDrawer()">取消</button>`);
+    }
+
+    function openDispatch(id) {
+      const t = getTask(id);
+      openDrawer(`派工 ${t.orderNo}`, `<div class="form-grid">
+        ${input("计划开工日期", t.planStart, "date", true)}${input("计划完工日期", t.planEnd, "date", true)}
+        ${select("施工单位/班组", vendors.map(v => v.company), t.vendor, true)}${select("质检员", ["王 QC", "赵 QC", "刘 QC"], t.qc)}
+        <div class="field full"><label>派工说明</label><textarea data-label="派工说明">${escapeHtml(t.note)}</textarea></div>
+      </div>`, `<button class="btn primary" onclick="submitDispatch(${id})">派工</button><button class="btn" onclick="closeDrawer()">取消</button>`);
+    }
+
+    function submitDispatch(id) {
+      const t = getTask(id);
+      const inputs = document.querySelectorAll("#drawerBody input[required], #drawerBody select[required]");
+      for (const el of inputs) {
+        if (!el.value) return toast(`${el.dataset.label}为必填项`);
+      }
+      t.planStart = inputs[0].value;
+      t.planEnd = inputs[1].value;
+      t.vendor = inputs[2].value;
+      t.qc = document.querySelectorAll("#drawerBody select")[1].value;
+      t.status = "派工审核中";
+      closeDrawer();
+      render();
+      toast("派工已提交，状态更新为派工审核中");
+    }
+
+    function openSplit(id) {
+      const t = getTask(id);
+      if (!["待派工", "派工审核驳回"].includes(t.status)) return toast("仅未提交或派工驳回状态允许拆分");
+      openModal("派工任务拆分", `<div class="form-grid">
+        ${input("项目号", t.project, "text", true)}${input("作业工序", t.process, "text", true)}
+        ${input("中间产品名称", t.product, "text", true)}${input("总物量数量", t.qty, "number", true)}
+        ${input("拆分物量", "", "number", true)}${select("外协单位", vendors.map(v => v.company), "", true)}
+        ${input("计划开工日期", t.planStart, "date", true)}${input("计划完工日期", t.planEnd, "date", true)}
+        ${select("质检员", ["王 QC", "赵 QC", "刘 QC"], "", true)}
+      </div>`, `<button class="btn primary" onclick="confirmSplit(${id})">拆分任务包</button><button class="btn" onclick="closeModal()">取消</button>`);
+    }
+
+    function confirmSplit(id) {
+      const t = getTask(id);
+      const values = [...document.querySelectorAll("#modalBody input, #modalBody select")].map(el => el.value);
+      const qty = Number(values[4]);
+      if (!qty || qty <= 0) return toast("拆分物量必须大于 0");
+      if (qty > t.qty) return toast("拆分物量不能超过原物量");
+      t.qty -= qty;
+      tasks.push({ ...t, id: Date.now(), qty, vendor: values[5], planStart: values[6], planEnd: values[7], qc: values[8], method: "拆分", orderNo: `PG${Date.now().toString().slice(-8)}`, status: "派工审核中" });
+      closeModal(); render(); toast("已生成拆分子任务并进入审核流程");
+    }
+
+    function openTransfer(id) {
+      const t = getTask(id);
+      if (!["待派工", "派工审核驳回"].includes(t.status)) return toast("仅未提交或派工驳回状态允许转序");
+      openModal("派工任务转序", `<div class="form-grid">
+        ${input("项目号", t.project, "text", true)}${input("作业工序", t.process, "text", true)}
+        ${input("中间产品名称", t.product, "text", true)}${input("总物量数量", t.qty, "number", true)}
+        ${input("转序物量", "", "number", true)}${select("转序部门", ["结构一车间", "结构二车间", "管加工车间", "涂装车间"], "", true)}
+      </div>`, `<button class="btn primary" onclick="confirmTransfer(${id})">确定</button><button class="btn" onclick="closeModal()">取消</button>`);
+    }
+
+    function confirmTransfer(id) {
+      const t = getTask(id);
+      const values = [...document.querySelectorAll("#modalBody input, #modalBody select")].map(el => el.value);
+      const qty = Number(values[4]);
+      if (!qty || qty <= 0) return toast("转序物量必须大于 0");
+      if (qty > t.qty) return toast("转序物量不能超过剩余未执行物量");
+      t.qty -= qty;
+      tasks.push({ ...t, id: Date.now(), qty, prodDept: values[5], method: "转序", orderNo: `PG${Date.now().toString().slice(-8)}`, status: "派工审核中" });
+      closeModal(); render(); toast("转序任务已生成并进入审核流程");
+    }
+
+    function openReport(id) {
+      const t = getTask(id);
+      if (!["派工审核通过", "完工审核驳回"].includes(t.status)) return toast("仅派工审核通过或完工驳回状态允许提交完工");
+      openDrawer(`提交完工 ${t.orderNo}`, `<div class="form-grid">
+        ${input("实际开工时间", t.actualStart, "date", true)}${input("实际完工时间", t.actualEnd, "date", true)}
+        ${select("施工单位/班组", vendors.map(v => v.company), t.vendor, true)}${input("实际用工总人数", t.workers, "number", true)}
+        ${input("施工周期（天）", "", "number", true)}${select("是否按期完工", ["是", "否"], t.onTime, true)}
+        ${select("是否需要报险", ["否", "是"], t.insurance, true)}<div></div>
+        <div class="field full"><label>未按期完工原因简述</label><textarea data-label="未按期完工原因">${escapeHtml(t.delayReason)}</textarea></div>
+      </div>`, `<button class="btn primary" onclick="submitReport(${id})">提交审批</button><button class="btn" onclick="closeDrawer()">取消</button>`);
+    }
+
+    function submitReport(id) {
+      const t = getTask(id);
+      const fields = [...document.querySelectorAll("#drawerBody input, #drawerBody select, #drawerBody textarea")];
+      const required = fields.filter(el => el.hasAttribute("required"));
+      for (const el of required) if (!el.value) return toast(`${el.dataset.label}为必填项`);
+      t.actualStart = fields[0].value; t.actualEnd = fields[1].value; t.vendor = fields[2].value; t.workers = fields[3].value;
+      t.onTime = fields[5].value; t.insurance = fields[6].value; t.delayReason = fields[7].value; t.status = "完工审核中";
+      closeDrawer(); render(); toast("完工信息已提交，状态更新为完工审核中");
+    }
+
+    function approveDispatch(id) { getTask(id).status = "派工审核通过"; render(); toast("派工审批已通过"); }
+    function rejectDispatch(id) { getTask(id).status = "派工审核驳回"; render(); toast("派工申请已驳回"); }
+    function approveReport(id) { getTask(id).status = "完工审核通过"; render(); toast("报工审批已通过"); }
+    function rejectReport(id) { getTask(id).status = "完工审核驳回"; render(); toast("完工申请已驳回"); }
+    function batchDispatch() {
+      let changed = 0;
+      tasks.forEach(t => { if (t.status === "待派工" && t.vendor && t.planEnd) { t.status = "派工审核中"; changed++; } });
+      render(); toast(changed ? `已批量派工 ${changed} 条` : "待派工数据缺少生产部门、外协单位或计划完成日期");
+    }
+    function batchDispatchApprove() {
+      let changed = 0; tasks.forEach(t => { if (t.status === "派工审核中") { t.status = "派工审核通过"; changed++; } });
+      render(); toast(`已批量通过 ${changed} 条派工申请`);
+    }
+    function batchReportApprove() {
+      let changed = 0; tasks.forEach(t => { if (t.status === "完工审核中") { t.status = "完工审核通过"; changed++; } });
+      render(); toast(`已批量通过 ${changed} 条完工申请`);
+    }
+    function resetTask(id) {
+      const t = getTask(id);
+      if (!["待派工", "派工审核驳回"].includes(t.status)) return toast("仅未提交或派工驳回状态允许重置");
+      t.vendor = ""; t.qc = ""; t.planEnd = ""; render(); toast("已重置外协单位、质检员和计划完成日期");
+    }
+    function adjustTask(id) {
+      const t = getTask(id);
+      if (["完工审核中", "完工审核通过"].includes(t.status)) return toast("已进入完工或结算阶段的数据不可调整");
+      t.status = "待派工";
+      render();
+      toast("审核状态已调整为待派工");
+    }
+    function deleteSplitTransfer(id) {
+      const t = getTask(id);
+      if (!["拆分", "转序"].includes(t.method) || !["待派工", "派工审核驳回"].includes(t.status)) return toast("仅未提交或派工驳回的拆分/转序单可删除");
+      tasks = tasks.filter(item => item.id !== id); render(); toast("派工单已删除，原物量已恢复");
+    }
+    function openManage(type) {
+      const isRole = type === "roles";
+      openDrawer(isRole ? "添加角色" : "添加外协公司", `<div class="form-grid">
+        ${isRole ? `${input("角色名称", "", "text", true)}<div class="field full"><label>权限描述 *</label><textarea required data-label="权限描述"></textarea></div>` : `${input("公司名称", "", "text", true)}${input("联系人", "", "text", true)}${input("联系电话", "", "tel", true)}`}
+      </div>`, `<button class="btn primary" onclick="saveManage('${type}')">保存</button><button class="btn" onclick="closeDrawer()">取消</button>`);
+    }
+    function saveManage(type) {
+      const fields = [...document.querySelectorAll("#drawerBody input, #drawerBody textarea")];
+      for (const el of fields) if (el.required && !el.value) return toast(`${el.dataset.label}为必填项`);
+      if (type === "roles") roles.push({ name: fields[0].value, auth: fields[1].value, created: "2026-06-02", status: "启用" });
+      else vendors.push({ company: fields[0].value, contact: fields[1].value, phone: fields[2].value, status: "启用" });
+      closeDrawer(); render(); toast("新增信息已保存");
+    }
+    function toggleManage(type, index) {
+      const list = type === "roles" ? roles : vendors;
+      list[index].status = list[index].status === "启用" ? "禁用" : "启用";
+      render(); toast("状态已更新");
+    }
+    function deleteManage(type, index) {
+      const list = type === "roles" ? roles : vendors;
+      list.splice(index, 1); render(); toast("数据已删除");
+    }
+
+    navRender();
+    render();
+  </script>
+</body>
+</html>
